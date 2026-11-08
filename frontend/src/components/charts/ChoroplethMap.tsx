@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { Data, Layout } from "plotly.js-dist-min";
 import { useCommunityGeo, useMapPoints, useSummary, useZones } from "../../api/hooks";
+import { P } from "../../auth/permissions";
+import { useCan } from "../../auth/useCan";
 import ChartState from "../ChartState";
 import Plot from "../Plot";
 import { MAP_COLORSCALE, THEME, colorbarTheme } from "../../theme/plotlyTheme";
@@ -13,9 +15,12 @@ const TABS: { id: Metric; label: string }[] = [
 ];
 
 export default function ChoroplethMap() {
+   const canViewRates = useCan(P.ratesView);
    const [metric, setMetric] = useState<Metric>("count");
    const [showZones, setShowZones] = useState(true);
    const [showPoints, setShowPoints] = useState(true);
+   const activeMetric: Metric = canViewRates ? metric : "count";
+   const availableTabs = canViewRates ? TABS : TABS.filter((tab) => tab.id === "count");
 
    const geo = useCommunityGeo();
    const zones = useZones("community_area");
@@ -31,7 +36,7 @@ export default function ChoroplethMap() {
    if (!geo.data || !zones.data) return <ChartState height={620}>Sin datos para los filtros.</ChartState>;
 
    const rows =
-      metric === "count"
+      activeMetric === "count"
          ? zones.data.map((z) => ({ id: Number(z.zone_id), name: z.zone_label, value: z.total }))
          : (summary.data?.rate_per_100k.by_area ?? []).map((r) => ({
               id: r.zone_id,
@@ -39,7 +44,7 @@ export default function ChoroplethMap() {
               value: r.rate_annualized,
            }));
 
-   const unit = metric === "count" ? "registros" : "por 100.000 hab. (anualizada)";
+   const unit = activeMetric === "count" ? "registros" : "por 100.000 hab. (anualizada)";
    const traces: Data[] = [];
 
    if (showZones) {
@@ -52,7 +57,7 @@ export default function ChoroplethMap() {
          colorscale: MAP_COLORSCALE,
          marker: { opacity: 0.55, line: { color: THEME.primarySoft, width: 0.6 } },
          colorbar: {
-            ...colorbarTheme(metric === "count" ? "Registros" : "Tasa"),
+            ...colorbarTheme(activeMetric === "count" ? "Registros" : "Tasa"),
             bgcolor: THEME.surface,
          },
          hovertemplate: `<b>%{text}</b><br>%{z:,.1f} ${unit}<extra></extra>`,
@@ -92,15 +97,15 @@ export default function ChoroplethMap() {
       <div>
          <div className="mb-4 flex flex-wrap items-center gap-3">
             <div className="flex gap-2">
-               {TABS.map((t) => (
+               {availableTabs.map((t) => (
                   <button
                      key={t.id}
                      type="button"
                      onClick={() => setMetric(t.id)}
                      disabled={!showZones}
-                     aria-pressed={metric === t.id}
+                     aria-pressed={activeMetric === t.id}
                      className={`rounded-lg border px-3 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                        metric === t.id
+                        activeMetric === t.id
                            ? "border-primary bg-primary text-bg hover:bg-primary-soft"
                            : "border-border bg-surface-2 text-muted hover:border-primary/50 hover:text-text"
                      }`}
@@ -134,7 +139,7 @@ export default function ChoroplethMap() {
          <p className="mt-3 text-xs text-muted">
             Los puntos son celdas de ~100 m; se muestran las 5.000 con más registros, no todos los delitos. Los
             registros sin coordenadas (~1,5 %) no aparecen en los puntos, pero sí en las zonas.
-            {metric === "rate" &&
+            {activeMetric === "rate" &&
                " Loop y Near North Side tienen mucha población diurna, por lo que su tasa sale inflada."}
          </p>
       </div>
