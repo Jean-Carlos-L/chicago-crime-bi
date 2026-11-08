@@ -1,0 +1,38 @@
+[
+   {
+      "id": "seed-admin",
+      "name": "Administrador Demo",
+      "email": "admin@demo.local",
+      "passwordHash": "6002963a0e64801ddaf28404f7d5051bb5e95f641f9b173400fcbe39a56ae4f5",
+      "passwordSalt": "8f3c1a2b4d5e6f708192a3b4c5d6e7f8",
+      "role": "admin",
+      "status": "active",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "source": "seed"
+   },
+   {
+      "id": "seed-analyst",
+      "name": "Analista Demo",
+      "email": "analista@demo.local",
+      "passwordHash": "0c8167150298e442d1c8d285f5902adc015bc3306eaa48bc95502ca7b2f61eb0",
+      "passwordSalt": "1a2b3c4d5e6f708192a3b4c5d6e7f809",
+      "role": "analyst",
+      "status": "active",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "source": "seed"
+   },
+   {
+      "id": "seed-citizen",
+      "name": "Ciudadano Demo",
+      "email": "ciudadano@demo.local",
+      "passwordHash": "aaa41f40d5a7726e0a133a345b4fc2253b96f58545b8f047d0936a72e4112bf3",
+      "passwordSalt": "9f8e7d6c5b4a39281706f5e4d3c2b1a0",
+      "role": "citizen",
+      "status": "active",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "source": "seed"
+   }
+]
