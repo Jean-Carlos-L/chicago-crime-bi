@@ -103,7 +103,13 @@ export default function KpiRow({ ids }: Props) {
    };
 
    const gridClass =
-      ids.length === 2 ? "grid grid-cols-1 gap-4 sm:grid-cols-2" : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4";
+      ids.length === 1
+         ? "grid grid-cols-1 gap-4"
+         : ids.length === 2
+            ? "grid grid-cols-1 gap-4 sm:grid-cols-2"
+            : ids.length === 3
+               ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+               : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4";
 
    return (
       <div className={gridClass}>
