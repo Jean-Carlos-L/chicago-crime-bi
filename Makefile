@@ -86,7 +86,7 @@ redshift-check: ## Prueba de conectividad: SELECT 1 vía Data API
 	sleep 3; aws redshift-data describe-statement --id $$ID --query Status --output text
 
 # --------------------------------------------------------------- Desarrollo
-.PHONY: api-descriptive api-predict web web-build typecheck test lint
+.PHONY: api-descriptive api-predict web web-build typecheck test test-cov test-e2e lint
 api-descriptive: ## API descriptiva en local (http://localhost:8000/docs)
 	uv run uvicorn backend.app.descriptive_main:app --reload
 
@@ -104,6 +104,40 @@ typecheck: ## Revisa tipos del frontend
 
 test: ## Pruebas de Python
 	uv run pytest
+
+test-cov: ## Pruebas de Python con reporte de cobertura (HTML en htmlcov/)
+	uv run pytest --cov --cov-report=term --cov-report=html
+
+test-e2e: ## Pruebas de caja negra con Playwright (APIs simuladas)
+	cd frontend && npx playwright test
+
+# --------------------------------------------------- Rendimiento (plan 3)
+SITE_URL ?= https://d2n4kygwbzab9x.cloudfront.net
+K6 := docker run --rm -u $(shell id -u) -v $(CURDIR)/perf/k6:/scripts -v $(CURDIR)/perf/results:/results \
+      grafana/k6 run -q -e BASE_URL=$(SITE_URL)
+.PHONY: perf perf-api perf-lighthouse perf-map perf-redshift perf-load
+
+perf-api: ## RE-01 a RE-05: latencia de las APIs con k6 (Docker)
+	@mkdir -p perf/results
+	-$(K6) /scripts/descriptive.js
+	-$(K6) /scripts/cache.js
+	-$(K6) /scripts/predictive.js
+
+perf-lighthouse: ## RE-07: carga del dashboard con Lighthouse (escritorio y móvil)
+	SITE_URL=$(SITE_URL) perf/lighthouse.sh
+
+perf-map: ## RE-08: tiempo hasta que el mapa carga y responde
+	cd frontend && E2E_BASE_URL=$(SITE_URL) npx playwright test --project=perf
+
+perf-redshift: ## RE-06: duración de las consultas en Redshift (requiere credenciales de AWS)
+	uv run python -m perf.re06_redshift
+
+perf: perf-api perf-lighthouse perf-map ## Plan de rendimiento completo, salvo RE-06
+
+LOAD ?= U-05 U-10 U-20 U-50
+perf-load: ## Plan 4 (carga) con k6. Escalones de 5, 10, 20 y 50 usuarios. Uno solo: make perf-load LOAD=U-20
+	@mkdir -p perf/results
+	-@for s in $(LOAD); do echo "== $$s $$(date -u +%FT%TZ)"; $(K6) -e SCENARIO=$$s /scripts/load.js; done
 
 lint: ## Linter de Python
 	uv run ruff check .
