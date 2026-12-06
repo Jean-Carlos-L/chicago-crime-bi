@@ -27,6 +27,7 @@ dev = [
     "matplotlib>=3.11.2",
     "plotly>=7.1.0",
     "pytest>=9.1.1",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.1",
     "seaborn>=0.13.2",
     "uvicorn>=0.54.0",
@@ -55,3 +56,13 @@ backend-predictive  = [
     {include-group = "backend-common"},
     "pandas", "scikit-learn", "joblib",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["etl/tests", "backend/tests"]
+pythonpath = ["."]
+addopts = "-ra"
+markers = ["staging: pruebas contra AWS (Staging); ver backend/tests/test_staging_pendientes.py"]
+
+[tool.coverage.run]
+source = ["backend", "etl"]
+omit = ["*/tests/*", "etl/extract.py", "etl/load_s3.py", "etl/load_redshift.py", "etl/prepare_population.py"]
