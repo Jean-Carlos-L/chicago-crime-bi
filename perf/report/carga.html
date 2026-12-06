@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Plan 4 · Prueba de carga</title>
+<style>
+.viz-root{--surface-1:#fff;--text-primary:#191919;--text-secondary:#666;--grid:#e6e6e6;--axis:#bdbdbd;
+ --series-1:#257de0;--series-2:#f47230;--good:#0a7d24;--bad:#c62828;--warn:#9a6400;
+ font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text-primary);background:var(--surface-1);
+ width:1200px;padding:28px 32px;box-sizing:border-box}
+h1{font-size:22px;margin:0 0 4px}.sub{color:var(--text-secondary);font-size:13px;margin:0 0 18px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.tile{border:1px solid var(--grid);border-radius:10px;padding:12px 14px}
+.tile .k{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-secondary)}
+.tile .v{font-size:26px;font-weight:650;margin-top:4px}.tile .n{font-size:12px;color:var(--text-secondary);margin-top:2px}
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.panel{border:1px solid var(--grid);border-radius:10px;padding:14px 16px}
+.panel h2{font-size:15px;margin:0 0 2px}.panel p{font-size:12px;color:var(--text-secondary);margin:0 0 6px}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--text-secondary);margin:2px 0 4px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+svg text{font-size:11px;fill:var(--text-secondary)}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:18px}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--grid)}th:first-child,td:first-child{text-align:left}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--text-secondary);font-weight:600}
+.ok{color:var(--good);font-weight:600}.ko{color:var(--bad);font-weight:600}
+.foot{font-size:11.5px;color:var(--text-secondary);margin-top:10px;line-height:1.45}
+</style></head>
+<body style="margin:0"><div class="viz-root" id="root">
+<h1>Plan 4 · Prueba de carga — CrimeBI</h1>
+<p class="sub">k6 contra https://d2n4kygwbzab9x.cloudfront.net · 5 de diciembre de 2026, 20:59–21:12 UTC · 3 min por escalón · visita completa al dashboard con pausas de 1–3 s</p>
+<div class="tiles" id="tiles"></div>
+<div class="panels">
+ <div class="panel"><h2>Tiempo de respuesta p95 por número de usuarios</h2>
+  <p>Línea punteada = umbral (3,0 s descriptiva · 2,0 s predictiva)</p>
+  <div class="legend"><span><i style="background:var(--series-1)"></i>API descriptiva</span><span><i style="background:var(--series-2)"></i>API predictiva</span></div>
+  <svg id="lat" viewBox="0 0 540 290" style="width:100%;height:auto"></svg></div>
+ <div class="panel"><h2>Solicitudes por segundo y tasa de errores</h2>
+  <p>Barras = solicitudes/s atendidas · etiqueta = % de errores (umbral &lt; 1 %)</p>
+  <div class="legend"><span><i style="background:var(--series-1);height:10px"></i>Solicitudes por segundo</span></div>
+  <svg id="rps" viewBox="0 0 540 290" style="width:100%;height:auto"></svg></div>
+</div>
+<table id="tbl"></table>
+<p class="foot" id="foot"></p>
+</div>
+<script>
+const D = [{"id": "CA-05", "users": 20, "requests": 138, "rps": 3.4, "failed": 0, "codes": {}, "desc": {"med": 1100.185463, "p95": 17566.741199199998}, "pred": {"med": 133.2802325, "p95": 2127.3178169}}, {"id": "U-05", "users": 5, "requests": 444, "rps": 2.4, "failed": 0, "codes": {}, "desc": {"med": 74.55295050000001, "p95": 1587.79924515}, "pred": {"med": 63.48101, "p95": 119.8610045}}, {"id": "U-10", "users": 10, "requests": 975, "rps": 5.1, "failed": 0, "codes": {}, "desc": {"med": 71.56421950000001, "p95": 1483.2970689499998}, "pred": {"med": 63.3426, "p95": 119.64768799999992}}, {"id": "U-20", "users": 20, "requests": 2010, "rps": 10.2, "failed": 0, "codes": {}, "desc": {"med": 70.5673955, "p95": 1426.0678674499995}, "pred": {"med": 63.479386, "p95": 114.8392891}}, {"id": "U-50", "users": 50, "requests": 5220, "rps": 26.3, "failed": 0.0030651340996168583, "codes": {"503": 16}, "desc": {"med": 68.2749665, "p95": 1366.0663970499998}, "pred": {"med": 63.6442165, "p95": 69.0294647}}];
+const steps = D.filter(d => d.id !== "CA-05"), cold = D.find(d => d.id === "CA-05");
+const s = v => (v/1000).toLocaleString("es-CO",{minimumFractionDigits:2,maximumFractionDigits:2})+" s";
+const pct = v => (v*100).toLocaleString("es-CO",{maximumFractionDigits:2})+" %";
+const u50 = steps.at(-1);
+const tile = (k,v,n,c="") => `<div class="tile"><div class="k">${k}</div><div class="v ${c}">${v}</div><div class="n">${n}</div></div>`;
+document.getElementById("tiles").innerHTML =
+ tile("p95 descriptiva · 50 usuarios", s(u50.desc.p95), "Umbral 3,0 s · ✔ cumple","ok") +
+ tile("p95 predictiva · 50 usuarios", s(u50.pred.p95), "Umbral 2,0 s · ✔ cumple","ok") +
+ tile("Errores · 50 usuarios", pct(u50.failed), `${u50.codes["503"]||0} respuestas 503 de ${u50.requests.toLocaleString("es-CO")} · umbral 1 % ✔`,"ok") +
+ tile("Arranque en frío (p95 descriptiva)", s(cold.desc.p95), "20 usuarios tras 15 min sin tráfico · ✘ supera 3,0 s","ko");
+const NS="http://www.w3.org/2000/svg";
+function el(svg,tag,attrs,text){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;svg.appendChild(e);return e;}
+const W=540,H=290,m={l:46,r:16,t:14,b:36},pw=W-m.l-m.r,ph=H-m.t-m.b;
+const xs = steps.map(d=>d.users), xi = i => m.l + (i+0.5)*pw/steps.length;
+// Latencias
+{const svg=document.getElementById("lat"),ymax=3.5,y=v=>m.t+ph-(v/ymax)*ph;
+ for(let v=0;v<=3.5;v+=0.5){el(svg,"line",{x1:m.l,x2:W-m.r,y1:y(v),y2:y(v),stroke:"var(--grid)"});el(svg,"text",{x:m.l-8,y:y(v)+4,"text-anchor":"end"},v.toLocaleString("es-CO")+" s");}
+ el(svg,"line",{x1:m.l,x2:W-m.r,y1:y(3),y2:y(3),stroke:"var(--series-1)","stroke-dasharray":"5 4","stroke-width":1.5,opacity:.8});
+ el(svg,"line",{x1:m.l,x2:W-m.r,y1:y(2),y2:y(2),stroke:"var(--series-2)","stroke-dasharray":"5 4","stroke-width":1.5,opacity:.8});
+ el(svg,"text",{x:W-m.r,y:y(3)-5,"text-anchor":"end"},"umbral descriptiva 3,0 s");
+ el(svg,"text",{x:W-m.r,y:y(2)-5,"text-anchor":"end"},"umbral predictiva 2,0 s");
+ xs.forEach((u,i)=>el(svg,"text",{x:xi(i),y:H-m.b+18,"text-anchor":"middle"},u+" usuarios"));
+ [["desc","var(--series-1)"],["pred","var(--series-2)"]].forEach(([k,c])=>{
+  el(svg,"polyline",{points:steps.map((d,i)=>`${xi(i)},${y(d[k].p95/1000)}`).join(" "),fill:"none",stroke:c,"stroke-width":2});
+  steps.forEach((d,i)=>{el(svg,"circle",{cx:xi(i),cy:y(d[k].p95/1000),r:4.5,fill:c,stroke:"var(--surface-1)","stroke-width":2});
+   el(svg,"text",{x:xi(i),y:y(d[k].p95/1000)-10,"text-anchor":"middle",style:"fill:var(--text-primary);font-weight:600"},s(d[k].p95));});
+ });}
+// RPS
+{const svg=document.getElementById("rps"),ymax=30,y=v=>m.t+ph-(v/ymax)*ph,bw=pw/steps.length*0.46;
+ for(let v=0;v<=30;v+=5){el(svg,"line",{x1:m.l,x2:W-m.r,y1:y(v),y2:y(v),stroke:"var(--grid)"});el(svg,"text",{x:m.l-8,y:y(v)+4,"text-anchor":"end"},v);}
+ steps.forEach((d,i)=>{const x=xi(i)-bw/2,h=y(0)-y(d.rps),r=4;
+  el(svg,"path",{d:`M${x},${y(0)} V${y(d.rps)+r} Q${x},${y(d.rps)} ${x+r},${y(d.rps)} H${x+bw-r} Q${x+bw},${y(d.rps)} ${x+bw},${y(d.rps)+r} V${y(0)} Z`,fill:"var(--series-1)"});
+  el(svg,"text",{x:xi(i),y:y(d.rps)-22,"text-anchor":"middle",style:"fill:var(--text-primary);font-weight:600"},d.rps.toLocaleString("es-CO")+"/s");
+  el(svg,"text",{x:xi(i),y:y(d.rps)-8,"text-anchor":"middle",style:`fill:${d.failed>0?"var(--warn)":"var(--good)"}`},"errores "+pct(d.failed));
+  el(svg,"text",{x:xi(i),y:H-m.b+18,"text-anchor":"middle"},d.users+" usuarios");});}
+// Tabla
+const row=d=>{const ok=d.desc.p95<3000&&d.pred.p95<2000&&d.failed<0.01;
+ return `<tr><td>${d.id==="CA-05"?"Arranque en frío (20 usuarios, 1 visita)":d.users+" usuarios · 3 min"}</td><td>${d.requests.toLocaleString("es-CO")}</td><td>${d.rps.toLocaleString("es-CO")}</td><td>${s(d.desc.med)}</td><td>${s(d.desc.p95)}</td><td>${s(d.pred.p95)}</td><td>${pct(d.failed)}${d.codes["503"]?` (${d.codes["503"]}×503)`:""}</td><td class="${ok?"ok":"ko"}">${ok?"✔ Cumple":"✘ No cumple"}</td></tr>`;};
+document.getElementById("tbl").innerHTML=`<tr><th>Escenario</th><th>Solicitudes</th><th>Solic./s</th><th>Mediana descr.</th><th>p95 descriptiva</th><th>p95 predictiva</th><th>Errores</th><th>Resultado</th></tr>`+[cold,...steps].map(row).join("");
+document.getElementById("foot").textContent="Criterios (pruebas.md 4.9): p95 < 3,0 s en la API descriptiva y < 2,0 s en la predictiva, y menos de 1 % de errores. La mediana baja (≈ 0,07 s) refleja la caché de CloudFront y de la Lambda; el p95 corresponde a solicitudes con filtros nuevos que llegan a Redshift. Los 16 errores 503 con 50 usuarios no superan el umbral; sin acceso a CloudWatch no se pudo confirmar su causa (probable límite de concurrencia o arranque de nuevas instancias de Lambda).";
+</script></body></html>
